@@ -392,7 +392,7 @@ with st.sidebar:
     st.markdown("---")
     st.markdown("**Project**")
     st.caption("Deep Learning 6A & 6B — Assignment 3 (RNN & LSTM)")
-    st.caption("Dataset: Jena Climate (2009–2016)")
+    st.caption("Dataset: Lahore Hourly Weather (2021–2024, Open-Meteo)")
     if artifacts_ready(art):
         st.success("Models loaded", icon="✅")
     else:
@@ -433,7 +433,7 @@ if page == "🏠 Home Dashboard":
             """
             <div class="info-card">
             <b>AtmosSense AI</b> is a deep learning weather forecasting project that compares two sequence models:
-            a <b>Basic RNN</b> and an <b>LSTM</b>. Both models are trained on the same Jena Climate dataset using the
+            a <b>Basic RNN</b> and an <b>LSTM</b>. Both models are trained on the same self-collected Lahore hourly weather dataset (Open-Meteo) using the
             same preprocessing, 24-hour input window, and evaluation protocol to ensure a fair comparison.
             <br><br>
             <b>Task:</b> Use the previous <b>24 hourly observations</b> (temperature, pressure, humidity, wind speed, max wind speed)
@@ -458,8 +458,8 @@ if page == "🏠 Home Dashboard":
             """
             <div class="info-card">
             <b>Dataset</b><br>
-            Jena Climate Dataset (2009–2016)<br>
-            <span class="small-muted">Max Planck Institute for Biogeochemistry</span><br><br>
+            Lahore Hourly Weather (2021–2024)<br>
+            <span class="small-muted">Self-collected via Open-Meteo Historical Archive API (Lahore, Pakistan)</span><br><br>
             <b>Input window</b><br>24 hours (hourly resampled)<br><br>
             <b>Target</b><br>Next-hour temperature (°C)
             </div>
@@ -781,7 +781,7 @@ elif page == "ℹ️ About Project":
     st.markdown("#### Experiment Fairness")
     st.markdown(
         """
-        - Both models use the **same dataset** (Jena Climate).
+        - Both models use the **same self-collected dataset** (Lahore hourly weather, 2021–2024, Open-Meteo).
         - Both use the **same 5 features** and **same 24-hour lookback**.
         - Both use the **same chronological split** and **same scaler** (fit on training data only).
         - Both are evaluated with **MAE, MSE, RMSE** in **°C** on the same test set.
@@ -847,7 +847,7 @@ elif page == "🧠 Model Information":
 
     st.markdown("#### Training Configuration")
     cfg = {
-        "Dataset": "Jena Climate Dataset (2009–2016)",
+        "Dataset": "Lahore Hourly Weather 2021–2024 (Open-Meteo, self-collected)",
         "Features": ", ".join(meta.get("feature_columns", FEATURE_COLUMNS)),
         "Target": meta.get("target_column", TARGET_COLUMN),
         "Lookback": f"{meta.get('lookback_hours', LOOKBACK_HOURS)} hours",

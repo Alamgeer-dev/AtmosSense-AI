@@ -144,8 +144,21 @@ streamlit run streamlit_app.py
 
 ## Demo (Vercel)
 
-The deployed demo loads the saved model weights and shows example next-hour temperature predictions from a 24-hour input window (sample window or uploaded CSV).  
+The deployed demo loads the saved model weights and shows:
+- actual test metrics (RNN vs LSTM)
+- example predictions table (Actual vs RNN vs LSTM)
+- training loss curves + short analysis
+- a CSV upload form for live next-hour prediction
+
 Live link: https://atmosai-one.vercel.app/
+
+## Project Links
+
+- **Live Demo:** https://atmosai-one.vercel.app/
+- **GitHub Repo:** https://github.com/your-username/AtmosSense-AI  <!-- replace with your repo URL -->
+- **Report PDF:** `report/AtmosSense_AI_Report.pdf`
+- **Demo Video:** <!-- add your video link -->
+- **LinkedIn Post:** <!-- add your LinkedIn post link -->
 
 ## Notes for Assignment Submission
 

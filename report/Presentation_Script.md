@@ -25,9 +25,9 @@ The main objective was to build and train two different deep learning models —
 ---
 
 ## 1:30 – 2:30 | Dataset Explanation
-"For this project, I used the **self-collected Lahore weather dataset (Open-Meteo API)**, which is a public dataset from the Max Planck Institute for Biogeochemistry. It contains weather recordings from 2021 to 2024.
+"For this project, I **self-collected** an hourly weather dataset for Lahore, Pakistan using the **Open-Meteo Historical Archive API** (free, no API key). I collected 4 years of data (2021-01-01 to 2024-12-31), which gave 35,064 hourly observations, and saved it as a clean CSV with a metadata JSON.
 
-The original data is recorded every 10 minutes. I resampled it into **hourly averages** so the model input becomes easy to understand: **24 hourly observations predict the next hour temperature**.
+I documented the collection in `src/collect_data.py`. Then I prepared the data: parsed timestamps, sorted chronologically, handled missing/sentinel values, resampled/normalized to hourly, and created sequences so the model input is easy to understand: **24 hourly observations predict the next hour temperature**.
 
 I selected five features:
 - Temperature

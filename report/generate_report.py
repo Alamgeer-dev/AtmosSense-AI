@@ -166,12 +166,21 @@ def build():
         styles["Justify"]
     ))
 
-    story.append(Paragraph("8. Dataset Description", styles["Section"]))
+    story.append(Paragraph("8. Dataset Description (Self-Collected)", styles["Section"]))
     story.append(Paragraph(
-        "The project uses the self-collected Lahore weather dataset, published by the Max Planck Institute for Biogeochemistry and hosted by TensorFlow. "
-        "It contains weather observations recorded in Lahore, Pakistan from 2009 to 2016. The raw data is collected hourly via Open-Meteo (and resampled/normalized to hourly). "
-        "For this project, the data was resampled to hourly averages to match the required task: using the previous 24 hours to predict "
-        "the next hour temperature.",
+        "The project uses a self-collected hourly weather dataset for Lahore, Pakistan, gathered via the Open-Meteo Historical Archive API "
+        "(no API key required). The collection script (<font name='Courier'>src/collect_data.py</font>) requests hourly variables for "
+        "latitude 31.5204, longitude 74.3587 over 2021-01-01 to 2024-12-31, maps API fields to the project schema, and saves "
+        "<font name='Courier'>data/raw/lahore_hourly_weather_2021_2024.csv</font> plus a metadata JSON documenting the source and settings. "
+        "The collected file contains 35,064 hourly observations.",
+        styles["Justify"]
+    ))
+    story.append(Paragraph(
+        "<b>Preparation:</b> timestamps were parsed and sorted chronologically; five features were selected (temperature, pressure, "
+        "relative humidity, wind speed, max wind gust). Missing/sentinel values were handled by numeric coercion, replacing -9999 with NaN, "
+        "interpolation, and forward/back fill. Data was resampled to hourly means (consistency check), scaled with MinMaxScaler fit on the "
+        "training split only (no leakage), converted into 24-hour input &rarr; next-hour temperature sequences, and split chronologically "
+        "into 70% train / 15% validation / 15% test.",
         styles["Justify"]
     ))
     feat_data = [["Selected Feature", "Column Name", "Role"],
@@ -368,10 +377,9 @@ def build():
     story.append(Paragraph("20. References", styles["Section"]))
     refs = [
         "Hochreiter, S., & Schmidhuber, J. (1997). Long Short-Term Memory. Neural Computation, 9(8), 1735–1780.",
+        "Open-Meteo. (n.d.). Historical Weather API. https://open-meteo.com/en/docs/historical-weather-api",
         "TensorFlow. (n.d.). Time series forecasting tutorial. https://www.tensorflow.org/tutorials/structured_data/time_series",
-        "TensorFlow. (n.d.). self-collected Lahore weather dataset. https://storage.googleapis.com/download.tensorflow.org/data/jena_climate_2009_2016.csv.zip",
         "Chollet, F. et al. (n.d.). Keras documentation. https://keras.io/",
-        "Max Planck Institute for Biogeochemistry. self-collected Lahore weather dataset.",
         "Scikit-learn developers. (n.d.). MinMaxScaler documentation. https://scikit-learn.org/",
     ]
     story.append(ListFlowable([ListItem(Paragraph(r, styles["Normal"])) for r in refs], bulletType='1', leftIndent=14))

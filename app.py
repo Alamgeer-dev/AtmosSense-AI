@@ -12,18 +12,41 @@ import io
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from src.inference_numpy import NumpyForecaster, load_json
 
 ROOT = Path(__file__).resolve().parent
 MODELS_DIR = ROOT / "models"
+RESULTS_DIR = ROOT / "results"
+REPORT_PDF = ROOT / "report" / "AtmosSense_AI_Report.pdf"
 FEATURE_COLUMNS_DEFAULT = ["T (degC)", "p (mbar)", "rh (%)", "wv (m/s)", "max. wv (m/s)"]
 LOOKBACK_DEFAULT = 24
+
+# Project links shown on the demo page (replace placeholders with your real URLs).
+PROJECT_LINKS = {
+    "github": "https://github.com/your-username/AtmosSense-AI",
+    "report_pdf": "/report-pdf",
+    "demo_video": "",  # e.g. https://youtu.be/...
+    "linkedin_post": "",  # e.g. https://www.linkedin.com/posts/...
+}
+
+# A few real test-set examples from results/sample_predictions.csv (Actual vs predictions).
+EXAMPLE_PREDICTIONS = [
+    {"label": "Sample 1", "actual": 34.90, "rnn": 35.94, "lstm": 35.92},
+    {"label": "Sample 2", "actual": 27.50, "rnn": 27.12, "lstm": 27.34},
+    {"label": "Sample 3", "actual": 33.30, "rnn": 34.70, "lstm": 33.68},
+    {"label": "Sample 4", "actual": 36.00, "rnn": 35.13, "lstm": 35.42},
+    {"label": "Sample 5", "actual": 28.00, "rnn": 28.54, "lstm": 28.70},
+]
 
 app = FastAPI(title="AtmosSense AI", version="1.0.0")
 application = app
 handler = app
+
+if RESULTS_DIR.exists():
+    app.mount("/results", StaticFiles(directory=str(RESULTS_DIR)), name="results")
 
 
 def _load_forecaster():
@@ -156,6 +179,13 @@ def metadata():
     )
 
 
+@app.get("/report-pdf")
+def report_pdf():
+    if not REPORT_PDF.exists():
+        raise HTTPException(status_code=404, detail="Report PDF not found.")
+    return FileResponse(str(REPORT_PDF), media_type="application/pdf", filename="AtmosSense_AI_Report.pdf")
+
+
 @app.post("/api/predict")
 async def predict_csv(file: UploadFile = File(...)):
     if FORECASTER is None:
@@ -192,6 +222,8 @@ def index():
     lstm = metrics.get("lstm", {})
     feature_columns = meta.get("feature_columns", FEATURE_COLUMNS_DEFAULT)
     lookback = meta.get("lookback_hours", LOOKBACK_DEFAULT)
+    dataset_name = meta.get("dataset_name", "lahore_hourly_weather_2021_2024.csv")
+    dataset_source = "Open-Meteo Historical Archive API"
 
     def fmt(v, d=4):
         try:
@@ -212,6 +244,32 @@ def index():
     if MISSING_ARTIFACTS:
         missing_html = f"<div class='warn'>Missing: {', '.join(MISSING_ARTIFACTS)}. Include exported model weight files in deployment.</div>"
     cols_list = "".join(f"<li><code>{c}</code></li>" for c in feature_columns)
+
+    example_rows = ""
+    for ex in EXAMPLE_PREDICTIONS:
+        rnn_err = abs(ex["rnn"] - ex["actual"])
+        lstm_err = abs(ex["lstm"] - ex["actual"])
+        closer = "RNN" if rnn_err < lstm_err else ("LSTM" if lstm_err < rnn_err else "Tie")
+        example_rows += (
+            f"<tr><td>{ex['label']}</td><td>{ex['actual']:.2f}</td><td>{ex['rnn']:.2f}</td>"
+            f"<td>{ex['lstm']:.2f}</td><td>{rnn_err:.2f}</td><td>{lstm_err:.2f}</td><td>{closer}</td></tr>"
+        )
+
+    def link_item(label: str, url: str, hint: str = "") -> str:
+        if url:
+            safe = url.replace('"', "%22")
+            return f'<a class="linkbtn" href="{safe}" target="_blank" rel="noopener noreferrer">{label}</a>'
+        hint_html = f' <span class="muted small">({hint})</span>' if hint else ""
+        return f'<span class="linkbtn disabled">{label}{hint_html}</span>'
+
+    links_html = f"""
+      <div class="links">
+        {link_item("GitHub Repo", PROJECT_LINKS.get("github", ""))}
+        {link_item("Report (PDF)", PROJECT_LINKS.get("report_pdf", ""))}
+        {link_item("Demo Video", PROJECT_LINKS.get("demo_video", ""), "add link in app.py")}
+        {link_item("LinkedIn Post", PROJECT_LINKS.get("linkedin_post", ""), "add link in app.py")}
+      </div>
+    """
 
     html = f"""<!doctype html>
 <html lang="en">
@@ -241,22 +299,32 @@ def index():
     .result,.warn {{ margin-top:12px; padding:12px; border-radius:10px; display:none; }}
     .result {{ display:none; background:rgba(78,161,255,.1); border:1px solid rgba(78,161,255,.25); }}
     .warn {{ background:rgba(255,180,80,.1); border:1px solid rgba(255,180,80,.25); color:#ffd9a8; }}
-    table {{ width:100%; border-collapse:collapse; margin-top:8px; }} th,td {{ padding:10px 8px; border-bottom:1px solid rgba(255,255,255,.08); text-align:left; }}
+    table {{ width:100%; border-collapse:collapse; margin-top:8px; }} th,td {{ padding:10px 8px; border-bottom:1px solid rgba(255,255,255,.08); text-align:left; vertical-align:top; }}
     th {{ color:#d7e9fb; }} td {{ color:#d1e3f6; }} code {{ background:rgba(255,255,255,.06); padding:2px 6px; border-radius:6px; }}
     ul {{ margin:8px 0 0 18px; }} .footer {{ margin-top:26px; color:#8fb3d9; font-size:.82rem; text-align:center; }}
     .status {{ color:{status_color}; font-weight:700; }}
+    .links {{ display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }}
+    .linkbtn {{ display:inline-block; padding:9px 12px; border-radius:10px; border:1px solid var(--line); background:rgba(255,255,255,.06); color:#eaf4ff; text-decoration:none; font-size:.86rem; }}
+    .linkbtn:hover {{ background:rgba(255,255,255,.12); }}
+    .linkbtn.disabled {{ opacity:.65; cursor:default; }}
+    .small {{ font-size:.8rem; }}
+    .plot {{ width:100%; border-radius:12px; border:1px solid var(--line); margin-top:10px; background:#0d2238; }}
+    .plot-caption {{ color:#9ec0e3; font-size:.82rem; margin-top:6px; }}
+    .analysis li {{ margin-bottom:6px; }}
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="hero">
       <h1>🌦️ AtmosSense AI</h1>
-      <div class="sub">Intelligent Weather Forecasting Using RNN &amp; LSTM (Vercel-ready NumPy runtime)</div>
+      <div class="sub">Intelligent Weather Forecasting Using RNN &amp; LSTM (self-collected Lahore weather dataset)</div>
       <div class="badges">
         <span class="badge">Deep Learning</span><span class="badge">RNN vs LSTM</span><span class="badge">Next-Hour Temperature</span>
+        <span class="badge">Dataset: Lahore 2021–2024 (Open-Meteo)</span>
         <span class="badge">Status: <span class="status">{models_status}</span></span>
       </div>
       {missing_html}
+      {links_html}
     </div>
 
     <h2 class="section">Actual Test Results (from saved training artifacts)</h2>
@@ -288,13 +356,15 @@ def index():
       </div>
       <div class="panel">
         <h2 class="section" style="margin-top:0;">Project Summary</h2>
-        <p class="muted">AtmosSense AI compares a Basic RNN and an LSTM trained on the same Jena Climate data using the same preprocessing and chronological split.</p>
+        <p class="muted">AtmosSense AI compares a Basic RNN and an LSTM trained on the same self-collected Lahore hourly weather dataset using identical preprocessing and a chronological split.</p>
         <table>
           <tr><th>Item</th><th>Value</th></tr>
-          <tr><td>Dataset</td><td>Jena Climate (2009–2016)</td></tr>
-          <tr><td>Input</td><td>{lookback} hourly observations</td></tr>
+          <tr><td>Dataset</td><td>{dataset_name}</td></tr>
+          <tr><td>Source</td><td>{dataset_source}</td></tr>
+          <tr><td>Location / Range</td><td>Lahore, Pakistan (2021-01-01 to 2024-12-31, hourly)</td></tr>
+          <tr><td>Input</td><td>{lookback} hourly observations (5 weather features)</td></tr>
           <tr><td>Target</td><td>Next-hour temperature (°C)</td></tr>
-          <tr><td>Models</td><td>SimpleRNN vs LSTM</td></tr>
+          <tr><td>Models</td><td>SimpleRNN vs LSTM (same setup)</td></tr>
           <tr><td>Metrics</td><td>MAE, MSE, RMSE (°C)</td></tr>
         </table>
         <p class="muted" style="margin-top:12px;">API: <code>/api/health</code>, <code>/api/metadata</code>, <code>/api/predict</code></p>
@@ -311,7 +381,53 @@ def index():
         </tbody>
       </table>
     </div>
-    <div class="footer">AtmosSense AI • Deep Learning Assignment 3 (RNN & LSTM) • FastAPI + NumPy on Vercel</div>
+
+    <div class="panel" style="margin-top:18px;">
+      <h2 class="section" style="margin-top:0;">Example Predictions (Real Test Samples)</h2>
+      <p class="muted">These are real examples from the saved test-set predictions (<code>results/sample_predictions.csv</code>). They show the actual next-hour temperature vs. what each model predicted.</p>
+      <table>
+        <thead><tr><th>Example</th><th>Actual (°C)</th><th>RNN Pred (°C)</th><th>LSTM Pred (°C)</th><th>RNN Abs. Error</th><th>LSTM Abs. Error</th><th>Closer</th></tr></thead>
+        <tbody>
+          {example_rows}
+        </tbody>
+      </table>
+      <p class="muted small" style="margin-top:10px;">Note: small differences are expected. Overall test metrics above summarize performance across the full chronological holdout set.</p>
+    </div>
+
+    <div class="grid g2" style="margin-top:18px;">
+      <div class="panel">
+        <h2 class="section" style="margin-top:0;">Training Curves</h2>
+        <p class="muted">Training vs. validation MSE loss for both models (same settings, early stopping).</p>
+        <img class="plot" src="/results/training_loss.png" alt="Training and validation loss curves for RNN and LSTM" loading="lazy" />
+        <div class="plot-caption">Figure: Training/validation loss curves (RNN vs LSTM).</div>
+      </div>
+      <div class="panel">
+        <h2 class="section" style="margin-top:0;">Actual vs Predicted (Test Sample)</h2>
+        <p class="muted">Visual comparison on a held-out test sample window.</p>
+        <img class="plot" src="/results/prediction_comparison.png" alt="Actual vs predicted temperature comparison" loading="lazy" />
+        <div class="plot-caption">Figure: Actual vs predicted next-hour temperature.</div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:18px;">
+      <h2 class="section" style="margin-top:0;">Short Analysis (RNN vs LSTM)</h2>
+      <ul class="analysis muted">
+        <li><strong>Fair setup:</strong> Both models used the same Lahore hourly dataset, same 5 features, same 24-hour lookback, same chronological 70/15/15 split, and the same training settings (Adam, MSE, batch 64, early stopping).</li>
+        <li><strong>Overall result:</strong> On this run, the Basic RNN achieved slightly lower test error (MAE {rnn_mae} °C, RMSE {rnn_rmse} °C) than LSTM (MAE {lstm_mae} °C, RMSE {lstm_rmse} °C), while training much faster ({rnn_time}s vs {lstm_time}s) with fewer parameters.</li>
+        <li><strong>Where they behave similarly:</strong> Both models track the normal daily/hourly temperature pattern closely, as seen in the sample predictions and prediction plot.</li>
+        <li><strong>Where errors increase:</strong> Larger errors appear around sharper temperature swings/spikes and rapid transitions, where the next-hour value changes more abruptly than the recent 24-hour trend suggests.</li>
+        <li><strong>Practical takeaway:</strong> For this short-horizon next-hour task, the simpler RNN was enough and more efficient; LSTM remains useful when longer-range dependencies matter more.</li>
+      </ul>
+    </div>
+
+    <div class="panel" style="margin-top:18px;">
+      <h2 class="section" style="margin-top:0;">Project Links</h2>
+      <p class="muted">Submission/demo verification links:</p>
+      {links_html}
+      <p class="muted small" style="margin-top:10px;">Tip: update the GitHub/video/LinkedIn URLs in <code>app.py</code> (<code>PROJECT_LINKS</code>) before final submission.</p>
+    </div>
+
+    <div class="footer">AtmosSense AI • Deep Learning Assignment 3 (RNN &amp; LSTM) • Dataset: Lahore Hourly Weather 2021–2024 (Open-Meteo) • FastAPI + NumPy on Vercel</div>
   </div>
   <script>
     const form = document.getElementById('predictForm');
