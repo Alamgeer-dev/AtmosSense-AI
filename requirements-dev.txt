@@ -1,0 +1,9 @@
+# Development / training / report extras
+-r requirements.txt
+
+reportlab>=4.0.0
+jupyter>=1.0.0
+ipykernel>=6.0.0
+nbformat>=5.9.0
+seaborn>=0.13.0
+matplotlib>=3.7.0

@@ -169,18 +169,26 @@ This will produce:
 
 > Note: Training time depends on your machine (CPU/GPU). The project works on CPU.
 
-## Run the Streamlit App
+## Run the Web App (Local)
 
-After training artifacts exist:
+### Option A — Vercel-compatible FastAPI app (recommended if deploying to Vercel)
+This repo now includes a FastAPI `app.py` that exposes a top-level `app` (required by Vercel).
 
 ```bash
-streamlit run app.py
+pip install -r requirements.txt
+uvicorn app:app --reload
 ```
 
-The app will:
-- Load the actual trained RNN and LSTM models
-- Show the actual measured metrics from `models/model_metadata.json`
-- Accept a CSV upload and predict the next-hour temperature in °C
+Then open `http://127.0.0.1:8000`.
+
+### Option B — Streamlit app (original dashboard)
+The original Streamlit UI is preserved as `streamlit_app.py`.
+
+```bash
+streamlit run streamlit_app.py
+```
+
+Both options load the actual trained RNN/LSTM models from `models/` and use the real metrics from `models/model_metadata.json`.
 
 ### CSV input format for prediction
 The uploaded CSV must contain these columns (same names as the dataset):
@@ -213,15 +221,27 @@ This creates/updates:
 
 The report includes editable placeholders for student/course details.
 
-## Deployment (Streamlit Community Cloud)
+## Deployment
 
-1. Push this repository to GitHub (e.g., `AtmosSense-AI`).
-2. Ensure `models/` contains the trained `.keras` files, `scaler.pkl`, and `model_metadata.json` (or retrain during deployment setup if you adapt the app).
-3. Go to Streamlit Community Cloud and create a new app.
-4. Select the repo, branch, and set the main file to `app.py`.
-5. Deploy.
+### Vercel (requested)
+This project includes Vercel-compatible files:
+- `app.py` (FastAPI app with top-level `app`)
+- `api/index.py` (serverless entrypoint)
+- `vercel.json`
 
-**Note:** This README does not claim the app is already deployed. Deployment requires your own GitHub/Streamlit account authorization.
+**Steps:**
+1. Push this repo to GitHub.
+2. In Vercel, **Add New Project** and import the repo.
+3. Framework preset can be **Other** (Vercel will detect Python via config).
+4. Deploy.
+
+**Important:** make sure the trained model artifacts are included in the deployment (`models/rnn_model.keras`, `models/lstm_model.keras`, `models/scaler.pkl`, `models/model_metadata.json`). Without them, the site will load but prediction will return an artifact-missing error.
+
+> Note: TensorFlow model loading can be heavy on serverless cold starts. If Vercel build/runtime limits are hit, use Streamlit Community Cloud for the Streamlit version (`streamlit_app.py`) or deploy the FastAPI app on a container-friendly host.
+
+### Streamlit Community Cloud (alternative)
+- Main file: `streamlit_app.py`
+- Also requires the `models/` artifacts and `requirements.txt`
 
 ## Screenshots
 
