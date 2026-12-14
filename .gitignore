@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+ENV/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Data (keep raw dataset out of repo; it is large)
+data/raw/
+data/*.csv
+data/*.zip
+!data/README.md
+
+# Streamlit
+.streamlit/secrets.toml
+
+# Temp
+*.tmp
+*.log
+
+# Large intermediate files
+*.h5
+!models/*.keras
+
+# Build artifacts
+dist/
+build/
+*.egg-info/
