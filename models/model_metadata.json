@@ -1,0 +1,52 @@
+{
+  "project": "AtmosSense AI",
+  "dataset_url": "https://storage.googleapis.com/tensorflow/tf-keras-datasets/jena_climate_2009_2016.csv.zip",
+  "feature_columns": [
+    "T (degC)",
+    "p (mbar)",
+    "rh (%)",
+    "wv (m/s)",
+    "max. wv (m/s)"
+  ],
+  "target_column": "T (degC)",
+  "target_index": 0,
+  "lookback_hours": 24,
+  "horizon_hours": 1,
+  "resample_rule": "1h",
+  "train_ratio": 0.7,
+  "val_ratio": 0.15,
+  "test_ratio": 0.15,
+  "random_seed": 42,
+  "epochs_max": 30,
+  "batch_size": 64,
+  "learning_rate": 0.001,
+  "rnn_units": 64,
+  "lstm_units": 64,
+  "dropout": 0.1,
+  "patience": 5,
+  "n_train_sequences": 49066,
+  "n_val_sequences": 10495,
+  "n_test_sequences": 10496,
+  "metrics": {
+    "rnn": {
+      "mae_c": 0.4002493917942047,
+      "mse_c": 0.31981492042541504,
+      "rmse_c": 0.5655218125107245,
+      "training_time_sec": 136.07107079999992,
+      "inference_time_sec_total": 1.4499961999999869,
+      "inference_time_ms_per_sample": 0.13814750381097435,
+      "epochs_trained": 29,
+      "trainable_params": 4545
+    },
+    "lstm": {
+      "mae_c": 0.40450143814086914,
+      "mse_c": 0.32399123907089233,
+      "rmse_c": 0.5692022830865072,
+      "training_time_sec": 213.1871278000001,
+      "inference_time_sec_total": 2.7852964999999585,
+      "inference_time_ms_per_sample": 0.26536742568597166,
+      "epochs_trained": 21,
+      "trainable_params": 17985
+    }
+  }
+}
