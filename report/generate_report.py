@@ -102,7 +102,7 @@ def build():
     story.append(Paragraph("1. Abstract", styles["Section"]))
     story.append(Paragraph(
         "This project, AtmosSense AI, develops and compares two deep learning sequence models—a Basic Recurrent Neural Network (RNN) "
-        "and a Long Short-Term Memory (LSTM) network—for short-term weather forecasting using the Jena Climate dataset. "
+        "and a Long Short-Term Memory (LSTM) network—for short-term weather forecasting using the self-collected Lahore weather dataset. "
         "Both models are trained from scratch on the same preprocessed time-series data, using the previous 24 hourly observations "
         "to predict the next hour's temperature in degrees Celsius. The project applies chronological data splitting, training-only "
         "normalization to prevent data leakage, and identical training/evaluation settings for a fair comparison. Performance is "
@@ -168,8 +168,8 @@ def build():
 
     story.append(Paragraph("8. Dataset Description", styles["Section"]))
     story.append(Paragraph(
-        "The project uses the Jena Climate Dataset, published by the Max Planck Institute for Biogeochemistry and hosted by TensorFlow. "
-        "It contains weather observations recorded in Jena, Germany from 2009 to 2016. The raw data is recorded every 10 minutes. "
+        "The project uses the self-collected Lahore weather dataset, published by the Max Planck Institute for Biogeochemistry and hosted by TensorFlow. "
+        "It contains weather observations recorded in Lahore, Pakistan from 2009 to 2016. The raw data is collected hourly via Open-Meteo (and resampled/normalized to hourly). "
         "For this project, the data was resampled to hourly averages to match the required task: using the previous 24 hours to predict "
         "the next hour temperature.",
         styles["Justify"]
@@ -334,7 +334,7 @@ def build():
     if has_metrics:
         better = "LSTM" if lstm.get("mae_c", 1e9) < rnn.get("mae_c", 1e9) else ("RNN" if rnn.get("mae_c", 1e9) < lstm.get("mae_c", 1e9) else "neither model (tie)")
         conclusion = (
-            f"AtmosSense AI successfully implemented and compared a Basic RNN and an LSTM for next-hour temperature forecasting using the Jena Climate dataset. "
+            f"AtmosSense AI successfully implemented and compared a Basic RNN and an LSTM for next-hour temperature forecasting using the self-collected Lahore weather dataset. "
             f"Under the same experimental setup, {better} achieved the lower MAE on the unseen test set in this run. "
             "The project demonstrates a complete and fair deep learning workflow, including leakage-safe preprocessing, sequence modeling, evaluation, and deployment through a Streamlit app."
         )
@@ -349,7 +349,7 @@ def build():
     limits = [
         "The model predicts only the next hour (short horizon).",
         "Only five weather features were used; additional variables may improve accuracy.",
-        "The dataset comes from a single geographic location (Jena, Germany).",
+        "The dataset comes from a single geographic location (Lahore, Pakistan).",
         "The models provide point forecasts without uncertainty intervals.",
         "Hyperparameters were kept simple and comparable, not exhaustively optimized.",
     ]
@@ -369,9 +369,9 @@ def build():
     refs = [
         "Hochreiter, S., & Schmidhuber, J. (1997). Long Short-Term Memory. Neural Computation, 9(8), 1735–1780.",
         "TensorFlow. (n.d.). Time series forecasting tutorial. https://www.tensorflow.org/tutorials/structured_data/time_series",
-        "TensorFlow. (n.d.). Jena Climate Dataset. https://storage.googleapis.com/download.tensorflow.org/data/jena_climate_2009_2016.csv.zip",
+        "TensorFlow. (n.d.). self-collected Lahore weather dataset. https://storage.googleapis.com/download.tensorflow.org/data/jena_climate_2009_2016.csv.zip",
         "Chollet, F. et al. (n.d.). Keras documentation. https://keras.io/",
-        "Max Planck Institute for Biogeochemistry. Jena Climate Dataset.",
+        "Max Planck Institute for Biogeochemistry. self-collected Lahore weather dataset.",
         "Scikit-learn developers. (n.d.). MinMaxScaler documentation. https://scikit-learn.org/",
     ]
     story.append(ListFlowable([ListItem(Paragraph(r, styles["Normal"])) for r in refs], bulletType='1', leftIndent=14))

@@ -1,8 +1,9 @@
 """
-Train both RNN and LSTM models on the Jena Climate dataset and save artifacts.
+Train both RNN and LSTM models on the configured weather time-series dataset
+and save artifacts.
 
 This script is the "source of truth" for producing the actual trained models
-and measured evaluation results used by the Streamlit app and report.
+and measured evaluation results used by the app and report.
 
 Usage:
     python -m src.train
@@ -146,7 +147,13 @@ def main() -> None:
     print(f"TensorFlow version: {__import__('tensorflow').__version__}")
 
     # 1. Data
-    csv_path = download_dataset()
+    default_csv = config.RAW_DATA_DIR / config.RAW_CSV_NAME
+    if default_csv.exists():
+        csv_path = default_csv
+        print(f"Using local dataset: {csv_path}")
+    else:
+        # Fall back to downloading the legacy Jena dataset (or configured URL)
+        csv_path = download_dataset()
     bundle = prepare_datasets(csv_path)
     X_train, y_train = bundle["X_train"], bundle["y_train"]
     X_val, y_val = bundle["X_val"], bundle["y_val"]
@@ -155,8 +162,8 @@ def main() -> None:
 
     print(f"Hourly samples: {len(bundle['hourly_df'])}")
     print(f"Train sequences: {X_train.shape}, Val: {X_val.shape}, Test: {X_test.shape}")
-    print(f"Features: {bundle['feature_columns']}")
-    print(f"Target: {bundle['target_column']} (index {config.TARGET_INDEX})")
+    print(f"Features: {bundle['meta']['feature_columns']}")
+    print(f"Target: {bundle['meta']['target_column']} (index {config.TARGET_INDEX})")
     print(f"Lookback: {config.LOOKBACK_HOURS} hours, Horizon: {config.HORIZON} hour")
 
     input_shape = (X_train.shape[1], X_train.shape[2])
@@ -235,6 +242,8 @@ def main() -> None:
 
     metadata = {
         "project": config.APP_TITLE,
+        "dataset_name": Path(str(bundle["meta"]["csv_path"])).name,
+        "dataset_path": str(bundle["meta"]["csv_path"]),
         "dataset_url": config.DATA_URL,
         "feature_columns": config.FEATURE_COLUMNS,
         "target_column": config.TARGET_COLUMN,

@@ -1,6 +1,8 @@
 {
   "project": "AtmosSense AI",
-  "dataset_url": "https://storage.googleapis.com/tensorflow/tf-keras-datasets/jena_climate_2009_2016.csv.zip",
+  "dataset_name": "lahore_hourly_weather_2021_2024.csv",
+  "dataset_path": "data/raw/lahore_hourly_weather_2021_2024.csv",
+  "dataset_url": "https://archive-api.open-meteo.com/v1/archive",
   "feature_columns": [
     "T (degC)",
     "p (mbar)",
@@ -24,28 +26,28 @@
   "lstm_units": 64,
   "dropout": 0.1,
   "patience": 5,
-  "n_train_sequences": 49066,
-  "n_val_sequences": 10495,
-  "n_test_sequences": 10496,
+  "n_train_sequences": 24520,
+  "n_val_sequences": 5236,
+  "n_test_sequences": 5236,
   "metrics": {
     "rnn": {
-      "mae_c": 0.4002493917942047,
-      "mse_c": 0.31981492042541504,
-      "rmse_c": 0.5655218125107245,
-      "training_time_sec": 136.07107079999992,
-      "inference_time_sec_total": 1.4499961999999869,
-      "inference_time_ms_per_sample": 0.13814750381097435,
-      "epochs_trained": 29,
+      "mae_c": 0.5637505650520325,
+      "mse_c": 0.6688966751098633,
+      "rmse_c": 0.8178610365519703,
+      "training_time_sec": 146.44927019999977,
+      "inference_time_sec_total": 2.3938667999991594,
+      "inference_time_ms_per_sample": 0.45719381207012216,
+      "epochs_trained": 17,
       "trainable_params": 4545
     },
     "lstm": {
-      "mae_c": 0.40450143814086914,
-      "mse_c": 0.32399123907089233,
-      "rmse_c": 0.5692022830865072,
-      "training_time_sec": 213.1871278000001,
-      "inference_time_sec_total": 2.7852964999999585,
-      "inference_time_ms_per_sample": 0.26536742568597166,
-      "epochs_trained": 21,
+      "mae_c": 0.5764656066894531,
+      "mse_c": 0.6835712194442749,
+      "rmse_c": 0.8267836593960205,
+      "training_time_sec": 319.70820769999955,
+      "inference_time_sec_total": 2.615162099999907,
+      "inference_time_ms_per_sample": 0.49945800229180803,
+      "epochs_trained": 20,
       "trainable_params": 17985
     }
   }

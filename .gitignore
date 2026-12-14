@@ -18,11 +18,13 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Data (keep raw dataset out of repo; it is large)
-data/raw/
-data/*.csv
+# Data
+# Keep the large legacy Jena CSV out of repo, but include the self-collected dataset.
+data/raw/jena_climate_2009_2016.csv
 data/*.zip
 !data/README.md
+!data/raw/lahore_hourly_weather_2021_2024.csv
+!data/raw/lahore_hourly_weather_2021_2024.meta.json
 
 # Streamlit
 .streamlit/secrets.toml

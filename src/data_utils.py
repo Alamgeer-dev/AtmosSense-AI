@@ -1,4 +1,4 @@
-"""
+﻿"""
 Data loading, cleaning, resampling, scaling, and sequence generation utilities.
 
 Key fairness/rigor guarantees:
@@ -70,11 +70,21 @@ def download_dataset(dest_dir: Path | None = None, url: str = config.DATA_URL) -
 
 
 def load_raw_dataframe(csv_path: Path | str) -> pd.DataFrame:
-    """Load the raw Jena Climate CSV into a DataFrame."""
+    """Load the raw CSV into a DataFrame."""
     df = pd.read_csv(csv_path)
     # Normalize column names (strip whitespace)
     df.columns = [c.strip() for c in df.columns]
     return df
+
+
+def _parse_datetime_series(series: pd.Series) -> pd.Series:
+    """Parse datetimes robustly (supports Jena and ISO/Open-Meteo formats)."""
+    # Try common formats first, then fall back to pandas inference.
+    for fmt in ("%d.%m.%Y %H:%M:%S", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
+        parsed = pd.to_datetime(series, format=fmt, errors="coerce")
+        if parsed.notna().mean() > 0.9:
+            return parsed
+    return pd.to_datetime(series, errors="coerce", utc=False)
 
 
 def clean_and_resample(df: pd.DataFrame) -> pd.DataFrame:
@@ -85,7 +95,7 @@ def clean_and_resample(df: pd.DataFrame) -> pd.DataFrame:
     - Parse the 'Date Time' column as datetime index.
     - Replace erroneous wind/velocity sentinel values (-9999) with NaN.
     - Keep only the selected feature columns.
-    - Resample to hourly means (reduces 10-min noise, matches "24 hours" lookback).
+    - Resample to hourly means (safe even if data is already hourly).
     - Interpolate missing values (time-based) then drop any remaining NaNs.
     """
     df = df.copy()
@@ -94,8 +104,8 @@ def clean_and_resample(df: pd.DataFrame) -> pd.DataFrame:
     if "Date Time" not in df.columns:
         raise ValueError("Expected 'Date Time' column in the dataset.")
 
-    # Parse datetime. The Jena dataset uses day.month.year format.
-    df["Date Time"] = pd.to_datetime(df["Date Time"], format="%d.%m.%Y %H:%M:%S", errors="coerce")
+    # Parse datetime robustly (Jena format or ISO format from Open-Meteo).
+    df["Date Time"] = _parse_datetime_series(df["Date Time"])
     df = df.dropna(subset=["Date Time"])
     df = df.set_index("Date Time").sort_index()
 
@@ -118,116 +128,142 @@ def clean_and_resample(df: pd.DataFrame) -> pd.DataFrame:
     hourly = hourly.interpolate(method="time", limit_direction="both")
     hourly = hourly.ffill().bfill()
 
-    # Final safety check
-    if hourly.isna().any().any():
+    # Ensure no NaNs remain
+    remaining_nans = int(hourly.isna().sum().sum())
+    if remaining_nans > 0:
         hourly = hourly.dropna()
-
-    hourly = hourly.astype(np.float32)
     return hourly
-
-
-def chronological_split(df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Split a time-indexed DataFrame chronologically into train/val/test."""
-    n = len(df)
-    train_end = int(n * config.TRAIN_RATIO)
-    val_end = int(n * (config.TRAIN_RATIO + config.VAL_RATIO))
-
-    train = df.iloc[:train_end].copy()
-    val = df.iloc[train_end:val_end].copy()
-    test = df.iloc[val_end:].copy()
-    return train, val, test
-
-
-def fit_scaler(train_df: pd.DataFrame) -> MinMaxScaler:
-    """Fit a MinMaxScaler on training data only."""
-    scaler = MinMaxScaler(feature_range=(0, 1))
-    scaler.fit(train_df.values)
-    return scaler
-
-
-def scale_df(df: pd.DataFrame, scaler: MinMaxScaler) -> np.ndarray:
-    """Transform a DataFrame using an already-fitted scaler."""
-    return scaler.transform(df.values).astype(np.float32)
 
 
 def make_sequences(
     data: np.ndarray,
-    lookback: int = config.LOOKBACK_HOURS,
-    horizon: int = config.HORIZON,
-    target_index: int = config.TARGET_INDEX,
+    target_index: int,
+    lookback: int,
+    horizon: int = 1,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """
-    Create sliding-window sequences for supervised learning.
+    Convert a 2D array (timesteps, features) into supervised sequences.
 
-    X shape: (samples, lookback, n_features)
-    y shape: (samples,)  -- scaled target value at (i + lookback + horizon - 1)
-
-    The target is the temperature at the next hour after the input window.
+    X[i] = data[i : i+lookback]            (shape: lookback x features)
+    y[i] = data[i+lookback+horizon-1, target_index]
     """
     X, y = [], []
-    max_i = len(data) - lookback - horizon + 1
-    for i in range(max_i):
+    max_start = len(data) - lookback - horizon + 1
+    for i in range(max_start):
         X.append(data[i : i + lookback])
         y.append(data[i + lookback + horizon - 1, target_index])
     return np.array(X, dtype=np.float32), np.array(y, dtype=np.float32)
 
 
-def prepare_datasets(
-    csv_path: Path | str | None = None,
-) -> Dict[str, object]:
+def chronological_split(
+    df: pd.DataFrame,
+    train_ratio: float = config.TRAIN_RATIO,
+    val_ratio: float = config.VAL_RATIO,
+) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Split a time-indexed DataFrame chronologically (no shuffle)."""
+    n = len(df)
+    train_end = int(n * train_ratio)
+    val_end = int(n * (train_ratio + val_ratio))
+    train_df = df.iloc[:train_end].copy()
+    val_df = df.iloc[train_end:val_end].copy()
+    test_df = df.iloc[val_end:].copy()
+    return train_df, val_df, test_df
+
+
+def scale_splits(
+    train_df: pd.DataFrame,
+    val_df: pd.DataFrame,
+    test_df: pd.DataFrame,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, MinMaxScaler]:
+    """
+    Fit MinMaxScaler on TRAIN only, then transform train/val/test.
+    Returns scaled numpy arrays and the fitted scaler.
+    """
+    scaler = MinMaxScaler()
+    train_scaled = scaler.fit_transform(train_df.values)
+    val_scaled = scaler.transform(val_df.values)
+    test_scaled = scaler.transform(test_df.values)
+    return train_scaled, val_scaled, test_scaled, scaler
+
+
+def prepare_datasets(csv_path: Path | str | None = None) -> Dict[str, object]:
     """
     End-to-end data preparation.
-
-    Returns a dict containing:
-        - scaler: fitted MinMaxScaler
-        - X_train, y_train, X_val, y_val, X_test, y_test: numpy arrays
-        - train_df, val_df, test_df: hourly DataFrames (unscaled)
-        - feature_columns, target_column, lookback
+    Returns a dict containing splits, scaled arrays, sequences, scaler, and metadata.
     """
     if csv_path is None:
-        csv_path = download_dataset()
+        # Prefer the configured local dataset; fall back to download only for Jena.
+        candidate = config.RAW_DATA_DIR / config.RAW_CSV_NAME
+        if candidate.exists():
+            csv_path = candidate
+        elif config.RAW_CSV_NAME == config.JENA_CSV_NAME:
+            csv_path = download_dataset()
+        else:
+            raise FileNotFoundError(
+                f"Dataset not found at {candidate}. "
+                f"Run `python -m src.collect_data` to collect it, or place the CSV at that path."
+            )
+    csv_path = Path(csv_path)
 
-    raw = load_raw_dataframe(csv_path)
-    hourly = clean_and_resample(raw)
-    train_df, val_df, test_df = chronological_split(hourly)
+    raw_df = load_raw_dataframe(csv_path)
+    hourly_df = clean_and_resample(raw_df)
 
-    scaler = fit_scaler(train_df)
-    train_scaled = scale_df(train_df, scaler)
-    val_scaled = scale_df(val_df, scaler)
-    test_scaled = scale_df(test_df, scaler)
+    train_df, val_df, test_df = chronological_split(hourly_df)
+    train_scaled, val_scaled, test_scaled, scaler = scale_splits(train_df, val_df, test_df)
 
-    X_train, y_train = make_sequences(train_scaled)
-    X_val, y_val = make_sequences(val_scaled)
-    X_test, y_test = make_sequences(test_scaled)
+    # Build sequences separately per split to prevent boundary leakage.
+    X_train, y_train = make_sequences(train_scaled, config.TARGET_INDEX, config.LOOKBACK_HOURS, config.HORIZON)
+    X_val, y_val = make_sequences(val_scaled, config.TARGET_INDEX, config.LOOKBACK_HOURS, config.HORIZON)
+    X_test, y_test = make_sequences(test_scaled, config.TARGET_INDEX, config.LOOKBACK_HOURS, config.HORIZON)
+
+    meta = {
+        "csv_path": str(csv_path),
+        "raw_rows": int(len(raw_df)),
+        "hourly_rows": int(len(hourly_df)),
+        "train_rows": int(len(train_df)),
+        "val_rows": int(len(val_df)),
+        "test_rows": int(len(test_df)),
+        "X_train_shape": list(X_train.shape),
+        "y_train_shape": list(y_train.shape),
+        "X_val_shape": list(X_val.shape),
+        "y_val_shape": list(y_val.shape),
+        "X_test_shape": list(X_test.shape),
+        "y_test_shape": list(y_test.shape),
+        "feature_columns": config.FEATURE_COLUMNS,
+        "target_column": config.TARGET_COLUMN,
+        "lookback_hours": config.LOOKBACK_HOURS,
+        "horizon": config.HORIZON,
+        "train_ratio": config.TRAIN_RATIO,
+        "val_ratio": config.VAL_RATIO,
+        "test_ratio": config.TEST_RATIO,
+        "date_start": str(hourly_df.index.min()),
+        "date_end": str(hourly_df.index.max()),
+    }
 
     return {
-        "scaler": scaler,
+        "raw_df": raw_df,
+        "hourly_df": hourly_df,
+        "train_df": train_df,
+        "val_df": val_df,
+        "test_df": test_df,
+        "train_scaled": train_scaled,
+        "val_scaled": val_scaled,
+        "test_scaled": test_scaled,
         "X_train": X_train,
         "y_train": y_train,
         "X_val": X_val,
         "y_val": y_val,
         "X_test": X_test,
         "y_test": y_test,
-        "train_df": train_df,
-        "val_df": val_df,
-        "test_df": test_df,
-        "hourly_df": hourly,
-        "feature_columns": list(config.FEATURE_COLUMNS),
-        "target_column": config.TARGET_COLUMN,
-        "lookback": config.LOOKBACK_HOURS,
+        "scaler": scaler,
+        "meta": meta,
     }
 
 
-def inverse_transform_target(scaled_values: np.ndarray, scaler: MinMaxScaler) -> np.ndarray:
-    """
-    Convert scaled target (temperature) values back to Celsius.
-
-    Builds a dummy array with the correct number of features, places the scaled
-    target in the target column, inverse-transforms, and extracts the target.
-    """
-    scaled_values = np.array(scaled_values).reshape(-1)
-    n_features = len(config.FEATURE_COLUMNS)
-    dummy = np.zeros((len(scaled_values), n_features), dtype=np.float32)
-    dummy[:, config.TARGET_INDEX] = scaled_values
-    inversed = scaler.inverse_transform(dummy)
-    return inversed[:, config.TARGET_INDEX]
+def inverse_transform_target(values: np.ndarray, scaler: MinMaxScaler) -> np.ndarray:
+    """Inverse-transform a 1D array of scaled target values back to Celsius."""
+    values = np.asarray(values).reshape(-1)
+    dummy = np.zeros((len(values), len(config.FEATURE_COLUMNS)), dtype=np.float32)
+    dummy[:, config.TARGET_INDEX] = values
+    inv = scaler.inverse_transform(dummy)
+    return inv[:, config.TARGET_INDEX]

@@ -25,7 +25,7 @@ The main objective was to build and train two different deep learning models —
 ---
 
 ## 1:30 – 2:30 | Dataset Explanation
-"For this project, I used the **Jena Climate Dataset**, which is a public dataset from the Max Planck Institute for Biogeochemistry. It contains weather recordings from 2009 to 2016.
+"For this project, I used the **self-collected Lahore weather dataset (Open-Meteo API)**, which is a public dataset from the Max Planck Institute for Biogeochemistry. It contains weather recordings from 2021 to 2024.
 
 The original data is recorded every 10 minutes. I resampled it into **hourly averages** so the model input becomes easy to understand: **24 hourly observations predict the next hour temperature**.
 

@@ -1,4 +1,4 @@
-"""
+﻿"""
 Configuration constants for AtmosSense AI.
 Centralizes all experiment settings so RNN and LSTM use identical conditions.
 """
@@ -19,9 +19,19 @@ REPORT_DIR = PROJECT_ROOT / "report"
 # ---------------------------------------------------------------------------
 # Dataset
 # ---------------------------------------------------------------------------
-DATA_URL = "https://storage.googleapis.com/tensorflow/tf-keras-datasets/jena_climate_2009_2016.csv.zip"
-DATA_URL_FALLBACK = "https://storage.googleapis.com/download.tensorflow.org/data/jena_climate_2009_2016.csv.zip"
-RAW_CSV_NAME = "jena_climate_2009_2016.csv"
+# Primary dataset: self-collected hourly weather data via Open-Meteo Archive API.
+# See src/collect_data.py and data/README.md for collection details.
+COLLECTED_CSV_NAME = "lahore_hourly_weather_2021_2024.csv"
+RAW_CSV_NAME = COLLECTED_CSV_NAME  # default dataset used by training
+
+# Legacy/public reference dataset (kept for reference/fallback)
+JENA_DATA_URL = "https://storage.googleapis.com/tensorflow/tf-keras-datasets/jena_climate_2009_2016.csv.zip"
+JENA_DATA_URL_FALLBACK = "https://storage.googleapis.com/download.tensorflow.org/data/jena_climate_2009_2016.csv.zip"
+JENA_CSV_NAME = "jena_climate_2009_2016.csv"
+
+# Backward-compatible names used by older code paths
+DATA_URL = JENA_DATA_URL
+DATA_URL_FALLBACK = JENA_DATA_URL_FALLBACK
 
 # Features used for modeling (must match dataset column names)
 FEATURE_COLUMNS = ["T (degC)", "p (mbar)", "rh (%)", "wv (m/s)", "max. wv (m/s)"]
@@ -31,8 +41,7 @@ TARGET_INDEX = FEATURE_COLUMNS.index(TARGET_COLUMN)  # index of target within fe
 # ---------------------------------------------------------------------------
 # Sequence / split settings
 # ---------------------------------------------------------------------------
-# Original data is recorded every 10 minutes. We resample to hourly means
-# to make "24 hours -> next hour" interpretable and to keep training fast.
+# Data is hourly. We keep an hourly resample step as a safe no-op/normalizer.
 RESAMPLE_RULE = "1h"          # hourly resampling
 LOOKBACK_HOURS = 24           # use previous 24 hourly observations
 HORIZON = 1                   # predict 1 hour ahead

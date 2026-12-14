@@ -1,287 +1,158 @@
-# AtmosSense AI — Intelligent Weather Forecasting Using RNN & LSTM
+# AtmosSense AI - Weather Forecasting with RNN & LSTM
 
-**AtmosSense AI** is a Deep Learning project that compares a **Basic Recurrent Neural Network (RNN)** and a **Long Short-Term Memory (LSTM)** model for next-hour temperature forecasting using the **Jena Climate Dataset**.
+**AtmosSense AI** is a deep learning project that compares a **Basic RNN** and an **LSTM** for next-hour temperature forecasting. The project uses a **self-collected hourly weather dataset** (collected via the Open-Meteo Historical Archive API) and keeps the same preprocessing, chronological split, and evaluation setup for both models.
 
-This repository was prepared for:
+**Course:** Deep Learning 6A & 6B - Assignment 3 (RNN and LSTM)
 
-- **Course:** Deep Learning 6A & 6B — Assignment 3
-- **Project Part (B):** RNN and LSTM (5 Marks)
+## Problem (Sequence Task)
 
-## Project Goal
+**Time-series forecasting:** given the previous **24 hourly weather observations**, predict the **next hour's temperature (°C)**.
 
-Build and train two different deep learning models (SimpleRNN and LSTM) on the **same** weather time-series dataset, evaluate them using the **same** metrics, and compare their real performance.
+This is a sequence regression problem where model quality depends on how well the network captures temporal patterns (daily cycles, recent trends, humidity/pressure/wind interactions).
 
-**Forecasting task:** use the previous **24 hourly weather observations** to predict the **next hour's temperature (°C)**.
+## Dataset (Self-Collected)
 
-## Key Features
+I collected the dataset myself using the Open-Meteo Historical Archive API (free, no API key) with a small Python script (`src/collect_data.py`).
 
-- End-to-end preprocessing pipeline (cleaning, resampling, scaling, sequence generation)
-- Chronological train/validation/test split (no shuffling / no leakage)
-- Scaler fit on training data only
-- Two trained-from-scratch models: **Basic RNN** and **LSTM**
-- Actual evaluation metrics: **MAE, MSE, RMSE** (in °C)
-- Training time measurement and inference timing
-- Comparison plots and CSV results
-- Streamlit web app that loads the **actual trained models** for live predictions
-- Colab notebook with full step-by-step workflow
+- **Collection script:** `python -m src.collect_data`
+- **Source API:** https://open-meteo.com/en/docs/historical-weather-api
+- **Location:** Lahore, Pakistan (latitude 31.5204, longitude 74.3587)
+- **Date range collected:** 2021-01-01 to 2024-12-31 (hourly)
+- **Rows collected:** 35,064 hourly observations
+- **Output file:** `data/raw/lahore_hourly_weather_2021_2024.csv`
+- **Collection metadata:** `data/raw/lahore_hourly_weather_2021_2024.meta.json`
 
-## Dataset
+### How I gathered it
+1. Defined the location (Lahore) and a 4-year hourly window (2021-2024).
+2. Requested hourly variables from the Open-Meteo archive endpoint using `requests`.
+3. Mapped API field names to the project schema and saved a clean CSV + metadata JSON.
 
-**Jena Climate Dataset** (Max Planck Institute for Biogeochemistry)  
-Primary source (assignment): https://storage.googleapis.com/download.tensorflow.org/data/jena_climate_2009_2016.csv.zip  
-Working mirror used by the training script (for reliability): https://storage.googleapis.com/tensorflow/tf-keras-datasets/jena_climate_2009_2016.csv.zip
+The script is reproducible: anyone can rerun it (or change city/coordinates/dates) to collect their own dataset.
 
-- Time period: 2009–2016
-- Original frequency: 10-minute observations
-- Resampled in this project to: **hourly** (for interpretable 24-hour lookback)
-- Features used:
-  - `T (degC)` — Temperature (target)
-  - `p (mbar)` — Atmospheric pressure
-  - `rh (%)` — Relative humidity
-  - `wv (m/s)` — Wind speed
-  - `max. wv (m/s)` — Maximum wind speed
+### How I prepared it
+- Parsed timestamps and sorted chronologically.
+- Kept 5 weather features (same schema for both models):
+  - `T (degC)` - temperature (target)
+  - `p (mbar)` - surface pressure
+  - `rh (%)` - relative humidity
+  - `wv (m/s)` - wind speed
+  - `max. wv (m/s)` - wind gust speed
+- Handled missing/sentinel values (numeric coercion, `-9999` -> NaN, interpolation, ffill/bfill).
+- Resampled to hourly means (safe normalization; data is already hourly).
+- Scaled features with `MinMaxScaler` **fit on training split only** (no leakage).
+- Built supervised sequences: **24 past hours -> next-hour temperature**.
+- Split chronologically (no shuffle): **70% train / 15% validation / 15% test**.
 
-> The raw dataset is not committed to this repository (it is large). The notebook and training script download it automatically.
+## Models (Trained From Scratch)
 
-## Model Architectures
+Both models use the same input window, features, split, loss, optimizer, and training budget for a fair comparison.
 
-Both models use comparable settings for a fair comparison.
-
-### Model A — Basic RNN
+### Basic RNN
 - `Input(shape=(24, 5))`
 - `SimpleRNN(64, activation='tanh')`
 - `Dropout(0.1)`
 - `Dense(1)` (linear output)
 
-### Model B — LSTM
+### LSTM
 - `Input(shape=(24, 5))`
 - `LSTM(64, activation='tanh')`
 - `Dropout(0.1)`
 - `Dense(1)` (linear output)
 
-### Training configuration (same for both)
+### Training setup (same for both)
 - Optimizer: Adam (`learning_rate=0.001`)
 - Loss: MSE
-- Metric: MAE (during training)
 - Batch size: 64
 - Max epochs: 30
-- Early stopping: `patience=5`, restore best weights
+- Early stopping: patience 5 (restore best weights)
 - Random seed: 42
 
-## Evaluation
+## Results (Actual Test Set)
 
-Both models are evaluated on the same unseen chronological test set. Predictions are inverse-transformed back to **Celsius** before computing metrics.
+Metrics are computed on the same held-out chronological test set (inverse-transformed to °C).
 
-Metrics reported:
-- **MAE** (Mean Absolute Error, °C)
-- **MSE** (Mean Squared Error, °C²)
-- **RMSE** (Root Mean Squared Error, °C)
-- **Training time** (seconds)
-- **Inference time** (ms/sample)
+| Model | MAE (°C) | MSE (°C²) | RMSE (°C) | Train Time (s) | Inference (ms/sample) | Params | Epochs |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Basic RNN | 0.5638 | 0.6689 | 0.8179 | 146.45 | 0.46 | 4,545 | 17 |
+| LSTM | 0.5765 | 0.6836 | 0.8268 | 319.71 | 0.50 | 17,985 | 20 |
 
-The actual measured results are saved to:
-- `results/model_comparison.csv`
-- `models/model_metadata.json`
-- plots in `results/`
+**Observation (this run):** On this collected Lahore dataset, the Basic RNN slightly outperformed LSTM on MAE/RMSE while training much faster and with far fewer parameters. LSTM remains competitive and may benefit more on longer-range dependencies or different data regimes; the key result is the fair, same-split comparison backed by saved artifacts.
+
+## Saved Artifacts
+
+- Models: `models/rnn_model.keras`, `models/lstm_model.keras`
+- Weights (NumPy for lightweight demo): `models/rnn_model_weights.npz`, `models/lstm_model_weights.npz`
+- Scaler: `models/scaler.pkl`, `models/scaler_params.json`
+- Metadata/metrics: `models/model_metadata.json`
+- Comparison + plots: `results/model_comparison.csv`, `results/training_loss.png`, `results/prediction_comparison.png`, `results/performance_comparison.png`, `results/error_distribution.png`
 
 ## Project Structure
 
 ```text
 AtmosSense-AI/
-│
-├── app.py                         # Streamlit web application
-├── requirements.txt               # Python dependencies
-├── README.md
-├── .gitignore
-│
-├── notebooks/
-│   └── AtmosSense_AI_RNN_LSTM.ipynb
-│
-├── src/
-│   ├── config.py                  # Shared experiment configuration
-│   ├── data_utils.py              # Download/clean/resample/sequence utilities
-│   ├── model_utils.py             # RNN/LSTM builders
-│   ├── train.py                   # End-to-end training + evaluation script
-│   └── build_notebook.py          # Rebuilds the notebook programmatically
-│
-├── models/
-│   ├── rnn_model.keras            # Trained RNN (generated after training)
-│   ├── lstm_model.keras           # Trained LSTM (generated after training)
-│   ├── scaler.pkl                 # Fitted MinMaxScaler (generated after training)
-│   └── model_metadata.json        # Actual metrics/config (generated after training)
-│
-├── data/
-│   └── README.md                  # Dataset instructions (raw data not committed)
-│
-├── results/
-│   ├── model_comparison.csv       # Actual measured comparison (generated)
-│   ├── training_loss.png          # Generated plot
-│   ├── prediction_comparison.png  # Generated plot
-│   ├── performance_comparison.png # Generated plot
-│   └── error_distribution.png     # Generated plot
-│
-└── report/
-    ├── generate_report.py         # Builds the PDF report from actual results
-    └── AtmosSense_AI_Report.pdf   # Generated report
+  app.py                     # FastAPI app (Vercel entrypoint) - loads trained weights for demo
+  api/index.py               # Vercel serverless entry
+  streamlit_app.py           # Streamlit dashboard (optional local UI)
+  src/
+    collect_data.py          # Self-collect dataset from Open-Meteo API
+    config.py                # Shared config (same settings for both models)
+    data_utils.py            # Load/clean/resample/scale/sequence/split
+    model_utils.py           # RNN/LSTM builders
+    train.py                 # Train + evaluate + save artifacts
+    inference_numpy.py       # Lightweight NumPy inference for demo
+  data/raw/                  # Collected dataset CSV + metadata
+  models/                    # Saved models, weights, scaler, metadata
+  results/                   # Plots + metrics
+  report/                    # Report generator and report assets
+  notebooks/                 # Notebook
 ```
 
-## Setup (Local)
+## Reproduce
 
-### 1. Clone the repository
-```bash
-git clone https://github.com/<your-username>/AtmosSense-AI.git
-cd AtmosSense-AI
-```
-
-### 2. Create and activate a virtual environment (recommended)
-**Windows (PowerShell):**
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-```
-
-**macOS/Linux:**
+### 1) Setup
 ```bash
 python -m venv .venv
-source .venv/bin/activate
-```
-
-### 3. Install dependencies
-```bash
+# Windows: .\.venv\Scripts\Activate.ps1
+# macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-## Train the Models (Generates Real Artifacts)
+### 2) Collect the dataset (self-collected)
+```bash
+python -m src.collect_data
+```
+This saves `data/raw/lahore_hourly_weather_2021_2024.csv` and a `.meta.json` describing the collection.
 
-Run the training pipeline to download the dataset, preprocess it, train both models, evaluate them, and save all artifacts:
-
+### 3) Train and evaluate both models
 ```bash
 python -m src.train
+python scripts/export_weights.py
 ```
+This regenerates models, scaler, metrics, plots, and NumPy weights used by the demo.
 
-This will produce:
-- `models/rnn_model.keras`
-- `models/lstm_model.keras`
-- `models/scaler.pkl`
-- `models/model_metadata.json`
-- `results/model_comparison.csv`
-- plots in `results/`
-
-> Note: Training time depends on your machine (CPU/GPU). The project works on CPU.
-
-## Run the Web App (Local)
-
-### Option A — Vercel-compatible FastAPI app (recommended if deploying to Vercel)
-This repo now includes a FastAPI `app.py` that exposes a top-level `app` (required by Vercel).
-
+### 4) Run the demo locally
+FastAPI (same app used for Vercel):
 ```bash
-pip install -r requirements.txt
 uvicorn app:app --reload
 ```
+Open http://127.0.0.1:8000
 
-Then open `http://127.0.0.1:8000`.
-
-### Option B — Streamlit app (original dashboard)
-The original Streamlit UI is preserved as `streamlit_app.py`.
-
+Streamlit dashboard (optional):
 ```bash
 streamlit run streamlit_app.py
 ```
 
-Both options load the actual trained RNN/LSTM models from `models/` and use the real metrics from `models/model_metadata.json`.
+## Demo (Vercel)
 
-### CSV input format for prediction
-The uploaded CSV must contain these columns (same names as the dataset):
-- `T (degC)`
-- `p (mbar)`
-- `rh (%)`
-- `wv (m/s)`
-- `max. wv (m/s)`
+The deployed demo loads the saved model weights and shows example next-hour temperature predictions from a 24-hour input window (sample window or uploaded CSV).  
+Live link: https://atmosai-one.vercel.app/
 
-Provide at least **24 hourly rows**. An optional `Date Time` column is supported for chronological sorting.
+## Notes for Assignment Submission
 
-## Run the Notebook
+- Same chronological train/val/test split for both models (no leakage).
+- Both models trained from scratch and compared on the same held-out test set.
+- Training curves, prediction plots, error distribution, and example predictions included in `results/`.
+- Dataset was self-collected and documented (script + metadata + README).
 
-Open the notebook in Jupyter or Google Colab:
-
-- `notebooks/AtmosSense_AI_RNN_LSTM.ipynb`
-
-The notebook includes dataset download, preprocessing, model training, evaluation, plots, and artifact saving.
-
-## Generate the PDF Report
-
-After training (so real metrics are available):
-
-```bash
-python report/generate_report.py
-```
-
-This creates/updates:
-- `report/AtmosSense_AI_Report.pdf`
-
-The report includes editable placeholders for student/course details.
-
-## Deployment
-
-### Vercel (requested)
-This project includes Vercel-compatible files:
-- `app.py` (FastAPI app with top-level `app`)
-- `api/index.py` (serverless entrypoint)
-- `vercel.json`
-
-**Steps:**
-1. Push this repo to GitHub.
-2. In Vercel, **Add New Project** and import the repo.
-3. Framework preset can be **Other** (Vercel will detect Python via config).
-4. Deploy.
-
-**Important:** make sure the trained model artifacts are included in the deployment (`models/rnn_model.keras`, `models/lstm_model.keras`, `models/scaler.pkl`, `models/model_metadata.json`). Without them, the site will load but prediction will return an artifact-missing error.
-
-> Note: TensorFlow model loading can be heavy on serverless cold starts. If Vercel build/runtime limits are hit, use Streamlit Community Cloud for the Streamlit version (`streamlit_app.py`) or deploy the FastAPI app on a container-friendly host.
-
-### Streamlit Community Cloud (alternative)
-- Main file: `streamlit_app.py`
-- Also requires the `models/` artifacts and `requirements.txt`
-
-## Screenshots
-
-Add screenshots after running the app (recommended):
-- `results/app_home.png`
-- `results/app_prediction.png`
-- `results/app_comparison.png`
-
-Example markdown:
-```md
-![Home Dashboard](results/app_home.png)
-![Prediction Page](results/app_prediction.png)
-![Model Comparison](results/app_comparison.png)
-```
-
-## Academic Integrity / Experiment Integrity
-
-- No pretrained models are used.
-- No fabricated metrics are hardcoded.
-- The web app loads real trained models and real measured metadata.
-- RNN and LSTM are trained and evaluated under the same experimental conditions.
-
-## Limitations
-
-- Forecast horizon is only 1 hour ahead.
-- Uses a small feature set (5 variables).
-- Single-location dataset (Jena, Germany) may not generalize to all climates.
-- No probabilistic/uncertainty forecast (point prediction only).
-
-## References
-
-- Hochreiter, S., & Schmidhuber, J. (1997). Long Short-Term Memory. *Neural Computation*.
-- Chollet, F. et al. Keras Documentation. https://keras.io/
-- TensorFlow Time Series Tutorial / Jena Climate Dataset. https://www.tensorflow.org/tutorials/structured_data/time_series
-- Max Planck Institute for Biogeochemistry — Jena Climate Dataset.
-
-## Author / Submission Placeholders
-
-- **Student Name:** [Your Name]
-- **Registration Number:** [Your Registration Number]
-- **Instructor:** [Instructor Name]
-- **University:** [University Name]
-- **Submission Date:** [Date]
+## Author
+Ghulam Ahmed

@@ -1,22 +1,28 @@
 # Data Directory
 
-This project uses the **Jena Climate Dataset** (Max Planck Institute for Biogeochemistry), a public weather time-series dataset recorded in Jena, Germany.
+## Primary dataset (self-collected)
 
-- **Source:** https://storage.googleapis.com/download.tensorflow.org/data/jena_climate_2009_2016.csv.zip
-- **Original file:** `jena_climate_2009_2016.csv`
-- **Records:** ~420,551 observations (10-minute intervals, 2009–2016)
-- **Features used in this project:** Temperature (T, °C), Pressure (p, mbar), Relative Humidity (rh, %), Wind Speed (wv, m/s), Maximum Wind Speed (max. wv, m/s)
+This project uses a **self-collected hourly weather dataset** for Lahore, Pakistan, gathered via the **Open-Meteo Historical Archive API**.
 
-## Why the raw CSV is not committed
-The raw dataset is large (~42 MB CSV / ~13 MB zipped). To keep the repository lightweight, it is excluded via `.gitignore`.
+- **Collection script:** `python -m src.collect_data`
+- **Source:** https://open-meteo.com/en/docs/historical-weather-api (Open-Meteo Historical Archive API)
+- **Location:** Lahore, Pakistan (lat 31.5204, lon 74.3587)
+- **Date range:** 2021-01-01 to 2024-12-31 (hourly)
+- **File:** `data/raw/lahore_hourly_weather_2021_2024.csv`
+- **Metadata:** `data/raw/lahore_hourly_weather_2021_2024.meta.json`
+- **Rows:** 35,064
+- **Columns:** `Date Time`, `T (degC)`, `p (mbar)`, `rh (%)`, `wv (m/s)`, `max. wv (m/s)`
 
-## How to get the data
-The training notebook and the training script automatically download the dataset when you run them:
+### How it was collected
+The script `src/collect_data.py` sends an HTTP GET request to the Open-Meteo archive endpoint with the chosen coordinates, date range, and hourly variables (temperature, surface pressure, relative humidity, wind speed, wind gusts). The response is converted to a CSV in the project's schema and saved with a metadata JSON documenting the collection parameters.
 
-- **Notebook:** `notebooks/AtmosSense_AI_RNN_LSTM.ipynb` (downloads into a local working folder)
-- **Script:** `python -m src.train` (downloads into `data/raw/`)
-
-You can also download it manually from the URL above and place the extracted CSV at:
+To collect your own version (different city/dates), run for example:
+```bash
+python -m src.collect_data --city "Karachi" --latitude 24.8607 --longitude 67.0011 --start 2021-01-01 --end 2024-12-31 --out data/raw/karachi_hourly_weather_2021_2024.csv
 ```
-data/raw/jena_climate_2009_2016.csv
-```
+
+## How it is prepared (used by training)
+The training pipeline (`src/data_utils.py`) parses timestamps, sorts chronologically, coerces numeric values, handles missing/sentinel values, resamples to hourly, scales with MinMaxScaler fit on the training split only, and builds 24-hour input sequences to predict the next-hour temperature. Splits are chronological (70/15/15).
+
+## Legacy reference
+The repository also contains earlier experiments referencing the public Jena Climate dataset; the assignment-compliant version uses the self-collected dataset above.

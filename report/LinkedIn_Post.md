@@ -1,26 +1,27 @@
 # LinkedIn Project Post (Draft)
 
-🚀 Excited to share my latest Deep Learning project: **AtmosSense AI — Intelligent Weather Forecasting Using RNN & LSTM** 🌦️
+Excited to share my Deep Learning project: **AtmosSense AI - Weather Forecasting with RNN & LSTM**.
 
-This project was built as part of my **Deep Learning 6A & 6B — Assignment 3 (RNN and LSTM)**.
+This was built for **Deep Learning (6A & 6B) - Assignment 3 (RNN and LSTM)**.
 
-🔍 **What I built:**
-- A complete weather forecasting pipeline using the **Jena Climate Dataset** (2009–2016)
-- Two deep learning models trained from scratch on the **same dataset and same settings**:
-  - ✅ Basic RNN
-  - ✅ LSTM
-- A fair comparison using real test metrics (MAE, MSE, RMSE in °C)
-- An interactive **Streamlit** dashboard for live next-hour temperature prediction
+**What I built**
+- Collected my own hourly weather dataset for Lahore (2021-2024) using the Open-Meteo Historical Archive API (`src/collect_data.py`) and documented the full collection/prep pipeline.
+- Trained two sequence models from scratch on the **same chronological split**:
+  - Basic RNN
+  - LSTM
+- Compared them on the same held-out test set using MAE/MSE/RMSE (°C).
+- Built a working Vercel demo that loads the trained weights and shows next-hour temperature predictions.
 
-📊 **What the models do:**
-Using the previous **24 hours** of weather observations (temperature, pressure, humidity, wind speed, max wind speed), the models predict the **next hour’s temperature**.
+**Task:** use the previous 24 hours of weather data (temperature, pressure, humidity, wind speed, gust) to predict the next hour's temperature.
 
-💡 **Key takeaways:**
-- Proper preprocessing matters (cleaning, resampling, scaling, chronological split)
-- Fair experiments matter (same data, same features, same split, same metrics)
-- LSTM and RNN behave differently on sequence data — and the best model should be chosen based on actual measured results
+**Results (test set):**
+- Basic RNN: MAE 0.564 °C, RMSE 0.818 °C
+- LSTM: MAE 0.576 °C, RMSE 0.827 °C
 
-🔗 GitHub Repository: [Add your GitHub repo link here]
-🌐 Live Demo: [Add your Streamlit app link here]
+The comparison showed how much preprocessing, fair splits, and evaluation design matter in time-series ML.
 
-#DeepLearning #MachineLearning #RNN #LSTM #TensorFlow #Python #Streamlit #WeatherForecasting #TimeSeries #AI #DataScience #StudentProject #AtmosSenseAI
+GitHub: [add your GitHub repo link]
+Live Demo: https://atmosai-one.vercel.app/
+Instructor: [tag instructor]
+
+#DeepLearning #RNN #LSTM #TimeSeries #MachineLearning #Python #TensorFlow #FastAPI #Vercel #AI #StudentProject

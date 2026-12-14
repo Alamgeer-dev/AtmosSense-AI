@@ -1,0 +1,36 @@
+{
+  "source": "Open-Meteo Historical Archive API",
+  "source_url": "https://archive-api.open-meteo.com/v1/archive",
+  "documentation": "https://open-meteo.com/en/docs/historical-weather-api",
+  "collection_method": "Downloaded via HTTP GET request using src/collect_data.py (self-collected by the project author).",
+  "city": "Lahore",
+  "latitude": 31.5204,
+  "longitude": 74.3587,
+  "start_date": "2021-01-01",
+  "end_date": "2024-12-31",
+  "timezone": "auto",
+  "hourly_variables_open_meteo": [
+    "temperature_2m",
+    "surface_pressure",
+    "relative_humidity_2m",
+    "wind_speed_10m",
+    "wind_gusts_10m"
+  ],
+  "column_mapping": {
+    "time": "Date Time",
+    "temperature_2m": "T (degC)",
+    "surface_pressure": "p (mbar)",
+    "relative_humidity_2m": "rh (%)",
+    "wind_speed_10m": "wv (m/s)",
+    "wind_gusts_10m": "max. wv (m/s)"
+  },
+  "rows": 35064,
+  "columns": [
+    "Date Time",
+    "T (degC)",
+    "p (mbar)",
+    "rh (%)",
+    "wv (m/s)",
+    "max. wv (m/s)"
+  ]
+}
