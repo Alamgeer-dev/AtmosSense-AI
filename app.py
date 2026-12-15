@@ -26,10 +26,10 @@ LOOKBACK_DEFAULT = 24
 
 # Project links shown on the demo page (replace placeholders with your real URLs).
 PROJECT_LINKS = {
-    "github": "https://github.com/your-username/AtmosSense-AI",
-    "report_pdf": "/report-pdf",
-    "demo_video": "",  # e.g. https://youtu.be/...
-    "linkedin_post": "",  # e.g. https://www.linkedin.com/posts/...
+    "github": "https://github.com/Alamgeer-dev/AtmosSense-AI",
+    "report_pdf": "https://drive.google.com/file/d/1-7eXynnwcyWk77En2uINp9UpEQzgtdmp/view?usp=drive_link",
+    "demo_video": "https://youtu.be/60wyCth1aRA",  # e.g. https://youtu.be/...
+    "linkedin_post": "https://lnkd.in/p/dxbqSSZs",  # e.g. https://www.linkedin.com/posts/...
 }
 
 # A few real test-set examples from results/sample_predictions.csv (Actual vs predictions).
